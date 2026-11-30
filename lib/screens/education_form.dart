@@ -1,4 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/utils/date_format.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 
 class EducationFormPage extends StatefulWidget {
@@ -19,10 +26,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
   String _endedAt = "";
 
   bool _showStartDateError = false;
-
-  String _formatDate(DateTime date) {
-    return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
-  }
+  bool _isSubmitting = false;
 
   bool _isValidUrl(String value) {
     final uri = Uri.tryParse(value.trim());
@@ -45,7 +49,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
 
     if (pickedDate != null) {
       setState(() {
-        _startedAt = _formatDate(pickedDate);
+        _startedAt = formatDate(pickedDate);
         _showStartDateError = false;
 
         if (_endedAt.isNotEmpty &&
@@ -72,26 +76,14 @@ class _EducationFormPageState extends State<EducationFormPage> {
 
     if (pickedDate != null) {
       setState(() {
-        _endedAt = _formatDate(pickedDate);
+        _endedAt = formatDate(pickedDate);
       });
     }
   }
 
-  void _resetForm() {
-    _formKey.currentState!.reset();
+  Future<void> _saveForm() async {
+    if (_isSubmitting) return;
 
-    setState(() {
-      _institution = "";
-      _degree = "";
-      _description = "";
-      _thumbnail = "";
-      _startedAt = "";
-      _endedAt = "";
-      _showStartDateError = false;
-    });
-  }
-
-  void _saveForm() {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -111,37 +103,90 @@ class _EducationFormPageState extends State<EducationFormPage> {
       return;
     }
 
-    showDialog(
+    final authState = context.read<AuthState>();
+    final apiClient = context.read<ApiClient>();
+
+    // Pastikan pengguna sudah login.
+    final loggedIn = await ensureLoggedIn(context);
+    final token = authState.token;
+
+    if (!loggedIn || token == null || !mounted) return;
+
+    // Buat object Education sesuai model Django.
+    final newEducation = Education(
+      institution: _institution.trim(),
+      degree: _degree.trim(),
+      description: _description.trim(),
+      thumbnail: _thumbnail.trim().isEmpty ? null : _thumbnail.trim(),
+      startedAt: _parseUtcDate(_startedAt),
+      endedAt: _endedAt.isEmpty ? null : _parseUtcDate(_endedAt),
+    );
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      // Kirim data Education ke backend.
+      await apiClient.createEducation(newEducation, token: token);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSubmitting = false;
+      });
+
+      if (e.statusCode == 401) {
+        // Token sudah tidak valid: hapus sesi lalu minta login kembali.
+        authState.clearSession();
+        _showMessage("Session expired. Please login again.");
+        await ensureLoggedIn(context);
+      } else if (e.statusCode == 403) {
+        _showMessage("Only the portfolio owner can add educations.");
+      } else {
+        _showMessage("Failed to save (${e.statusCode}): ${e.message}");
+      }
+      return;
+    } on Exception catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSubmitting = false;
+      });
+
+      _showMessage("Failed to save education: $e");
+      return;
+    }
+
+    if (!mounted) return;
+
+    // Tampilkan konfirmasi, lalu kembali agar daftar bisa disegarkan.
+    await showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Education Saved!'),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Institution: $_institution'),
-                Text('Degree: $_degree'),
-                Text('Description: $_description'),
-                Text('Thumbnail: ${_thumbnail.isEmpty ? "-" : _thumbnail}'),
-                Text('Start Date: $_startedAt'),
-                Text('End Date: ${_endedAt.isEmpty ? "Ongoing" : _endedAt}'),
-              ],
-            ),
-          ),
+          title: const Text("Education Saved!"),
+          content: Text("${newEducation.institution} has been saved."),
           actions: [
             TextButton(
-              child: const Text('OK'),
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                _resetForm();
-              },
+              child: const Text("OK"),
+              onPressed: () => Navigator.pop(dialogContext),
             ),
           ],
         );
       },
     );
+
+    if (!mounted) return;
+
+    Navigator.pop(context, true);
+  }
+
+  DateTime _parseUtcDate(String date) => DateTime.parse("${date}T00:00:00Z");
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -272,7 +317,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                         borderRadius: BorderRadius.circular(5.0),
                         side: const BorderSide(color: Colors.grey),
                       ),
-                      onTap: _selectStartDate,
+                      onTap: _isSubmitting ? null : _selectStartDate,
                     ),
                     if (_showStartDateError)
                       const Padding(
@@ -299,7 +344,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                     borderRadius: BorderRadius.circular(5.0),
                     side: const BorderSide(color: Colors.grey),
                   ),
-                  onTap: _selectEndDate,
+                  onTap: _isSubmitting ? null : _selectEndDate,
                 ),
               ),
 
@@ -313,8 +358,17 @@ class _EducationFormPageState extends State<EducationFormPage> {
                       backgroundColor: const Color(0xFF500B1B),
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: _saveForm,
-                    child: const Text('Save'),
+                    onPressed: _isSubmitting ? null : _saveForm,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('Save'),
                   ),
                 ),
               ),
