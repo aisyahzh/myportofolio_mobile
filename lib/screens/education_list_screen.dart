@@ -162,8 +162,7 @@ class _EducationCard extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute<void>(
-              builder: (context) =>
-                  EducationDetailScreen(education: education),
+              builder: (context) => EducationDetailScreen(education: education),
             ),
           );
         },

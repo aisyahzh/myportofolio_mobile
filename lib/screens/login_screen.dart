@@ -39,9 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } on Exception {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cannot reach the server.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Cannot reach the server.')));
     } finally {
       if (mounted) {
         setState(() {
