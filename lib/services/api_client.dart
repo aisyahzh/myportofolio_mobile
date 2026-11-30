@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/education.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
 
 /// Exception thrown when an API request returns a non-2xx status code.
@@ -28,6 +29,7 @@ class ApiClient {
   final Duration timeout;
 
   static const String _experiencesPath = '/api/v1/experiences/';
+  static const String _educationsPath = '/api/v1/educations/';
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
@@ -65,6 +67,36 @@ class ApiClient {
     _ensureSuccess(response);
 
     return Experience.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Public: no token is needed to read educations.
+  Future<List<Education>> getEducations() async {
+    final response = await _client
+        .get(_uri(_educationsPath), headers: _headers())
+        .timeout(timeout);
+    _ensureSuccess(response);
+
+    final decoded = _decode(response) as List<dynamic>;
+    return decoded
+        .map((item) => Education.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Authenticated: the backend only lets the portfolio owner create.
+  Future<Education> createEducation(
+    Education education, {
+    required String token,
+  }) async {
+    final response = await _client
+        .post(
+          _uri(_educationsPath),
+          headers: _headers(token: token),
+          body: jsonEncode(education.toJson()),
+        )
+        .timeout(timeout);
+    _ensureSuccess(response);
+
+    return Education.fromJson(_decode(response) as Map<String, dynamic>);
   }
 
   Future<String> obtainToken(String username, String password) async {
