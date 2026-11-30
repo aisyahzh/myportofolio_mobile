@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:myportofolio_mobile/widgets/experience_navigation.dart';
 
 // Palet warna MyPortfolio.
 const Color burgundy = Color(0xFF500B1B);
@@ -53,17 +53,10 @@ class ItemCard extends StatelessWidget {
             );
 
           // Navigasi ke halaman yang sesuai.
-          if (item.name == "Add Experience") {
-            final loggedIn = await ensureLoggedIn(context);
-
-            if (!context.mounted || !loggedIn) return;
-
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ExperienceFormPage(),
-              ),
-            );
+          if (item.name == "Experience") {
+            await openExperienceList(context);
+          } else if (item.name == "Add Experience") {
+            await addExperienceThenShowList(context);
           } else if (item.name == "Add Education") {
             final loggedIn = await ensureLoggedIn(context);
 
@@ -76,13 +69,23 @@ class ItemCard extends StatelessWidget {
               ),
             );
           } else if (item.name == "Logout") {
-            await context.read<AuthState>().logout();
+            final authState = context.read<AuthState>();
+            final messenger = ScaffoldMessenger.of(context);
+            final wasLoggedIn = authState.isLoggedIn;
 
-            if (!context.mounted) return;
+            await authState.logout();
 
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Logout successful')));
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    wasLoggedIn
+                        ? 'Logout successful'
+                        : 'You are not logged in.',
+                  ),
+                ),
+              );
           }
         },
 

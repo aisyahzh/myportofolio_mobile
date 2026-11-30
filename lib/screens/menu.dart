@@ -113,7 +113,7 @@ class InfoCard extends StatelessWidget {
       color: Colors.white,
       elevation: 2.0,
       child: Container(
-        height: 100,
+        constraints: const BoxConstraints(minHeight: 100),
         width: MediaQuery.of(context).size.width / 3.5,
         padding: const EdgeInsets.all(16.0),
         child: Column(

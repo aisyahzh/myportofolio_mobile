@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:myportofolio_mobile/screens/menu.dart';
-import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:myportofolio_mobile/widgets/experience_navigation.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
@@ -52,21 +52,23 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
 
+          // Experience list
+          ListTile(
+            leading: const Icon(Icons.list_alt),
+            title: const Text('Experience List'),
+            onTap: () {
+              final navigator = Navigator.of(context)..pop();
+              openExperienceList(navigator.context);
+            },
+          ),
+
           // Add Experience
           ListTile(
             leading: const Icon(Icons.work_outline),
             title: const Text('Add Experience'),
-            onTap: () async {
-              final loggedIn = await ensureLoggedIn(context);
-
-              if (!context.mounted || !loggedIn) return;
-
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ExperienceFormPage(),
-                ),
-              );
+            onTap: () {
+              final navigator = Navigator.of(context)..pop();
+              addExperienceThenShowList(navigator.context);
             },
           ),
 
