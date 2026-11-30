@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/utils/date_format.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 
@@ -20,27 +21,13 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   String _title = "";
   String _role = "";
   String _description = "";
-  String _category = "Organization";
+  String _category = "organization";
   String _thumbnail = "";
   String _startedAt = "";
   String _endedAt = "";
 
   bool _showStartDateError = false;
   bool _isSubmitting = false;
-
-  final List<String> _categories = [
-    'Organization',
-    'Committee',
-    'Part-Time',
-    'Volunteering',
-    'Other',
-  ];
-
-  String _formatDate(DateTime date) {
-    return "${date.year}-"
-        "${date.month.toString().padLeft(2, '0')}-"
-        "${date.day.toString().padLeft(2, '0')}";
-  }
 
   bool _isValidUrl(String value) {
     final uri = Uri.tryParse(value.trim());
@@ -64,7 +51,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     if (pickedDate == null) return;
 
     setState(() {
-      _startedAt = _formatDate(pickedDate);
+      _startedAt = formatDate(pickedDate);
       _showStartDateError = false;
 
       // Jika End Date lebih awal dari Start Date,
@@ -93,22 +80,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     if (pickedDate == null) return;
 
     setState(() {
-      _endedAt = _formatDate(pickedDate);
-    });
-  }
-
-  void _resetForm() {
-    _formKey.currentState?.reset();
-
-    setState(() {
-      _title = "";
-      _role = "";
-      _description = "";
-      _category = "Organization";
-      _thumbnail = "";
-      _startedAt = "";
-      _endedAt = "";
-      _showStartDateError = false;
+      _endedAt = formatDate(pickedDate);
     });
   }
 
@@ -134,21 +106,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
       return;
     }
 
-    // Pastikan pengguna sudah login.
-    final loggedIn = await ensureLoggedIn(context);
-
-    if (!loggedIn || !mounted) return;
-
     final authState = context.read<AuthState>();
     final apiClient = context.read<ApiClient>();
 
+    // Pastikan pengguna sudah login.
+    final loggedIn = await ensureLoggedIn(context);
     final token = authState.token;
 
-    if (token == null || token.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Please login first.")));
-      return;
-    }
+    if (!loggedIn || token == null || !mounted) return;
 
     // Buat object Experience sesuai model Django.
     final newExperience = Experience(
@@ -157,8 +122,8 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
       description: _description.trim(),
       category: _category,
       thumbnail: _thumbnail.trim().isEmpty ? null : _thumbnail.trim(),
-      startedAt: DateTime.parse(_startedAt),
-      endedAt: _endedAt.isEmpty ? null : DateTime.parse(_endedAt),
+      startedAt: _parseUtcDate(_startedAt),
+      endedAt: _endedAt.isEmpty ? null : _parseUtcDate(_endedAt),
     );
 
     setState(() {
@@ -168,50 +133,6 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     try {
       // Kirim data Experience ke backend.
       await apiClient.createExperience(newExperience, token: token);
-
-      if (!mounted) return;
-
-      setState(() {
-        _isSubmitting = false;
-      });
-
-      // Tampilkan data yang berhasil disimpan.
-      showDialog(
-        context: context,
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: const Text("Experience Saved!"),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text("Title: ${newExperience.title}"),
-                  Text(
-                    "Role: ${newExperience.role.isEmpty ? "-" : newExperience.role}",
-                  ),
-                  Text("Description: ${newExperience.description}"),
-                  Text("Category: ${newExperience.category}"),
-                  Text("Thumbnail: ${newExperience.thumbnail ?? "-"}"),
-                  Text("Start Date: ${_formatDate(newExperience.startedAt)}"),
-                  Text(
-                    "End Date: ${newExperience.endedAt == null ? "Ongoing" : _formatDate(newExperience.endedAt!)}",
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                child: const Text("OK"),
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  _resetForm();
-                },
-              ),
-            ],
-          );
-        },
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -219,30 +140,57 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
         _isSubmitting = false;
       });
 
-      // Jika token sudah tidak valid.
       if (e.statusCode == 401) {
-        await authState.logout();
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Session expired. Please login again.")),
-        );
+        // Token sudah tidak valid: hapus sesi lalu minta login kembali.
+        authState.clearSession();
+        _showMessage("Session expired. Please login again.");
+        await ensureLoggedIn(context);
+      } else if (e.statusCode == 403) {
+        _showMessage("Only the portfolio owner can add experiences.");
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        _showMessage("Failed to save (${e.statusCode}): ${e.message}");
       }
-    } catch (e) {
+      return;
+    } on Exception catch (e) {
       if (!mounted) return;
 
       setState(() {
         _isSubmitting = false;
       });
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Failed to save experience: $e")));
+      _showMessage("Failed to save experience: $e");
+      return;
     }
+
+    if (!mounted) return;
+
+    // Tampilkan konfirmasi, lalu kembali agar daftar bisa disegarkan.
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text("Experience Saved!"),
+          content: Text("${newExperience.title} has been saved."),
+          actions: [
+            TextButton(
+              child: const Text("OK"),
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted) return;
+
+    Navigator.pop(context, true);
+  }
+
+  DateTime _parseUtcDate(String date) => DateTime.parse("${date}T00:00:00Z");
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -298,6 +246,12 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                   onChanged: (value) {
                     _role = value;
                   },
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return "Role cannot be empty!";
+                    }
+                    return null;
+                  },
                 ),
               ),
 
@@ -336,10 +290,10 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                     ),
                   ),
                   initialValue: _category,
-                  items: _categories.map((category) {
+                  items: experienceCategories.entries.map((category) {
                     return DropdownMenuItem<String>(
-                      value: category,
-                      child: Text(category),
+                      value: category.key,
+                      child: Text(category.value),
                     );
                   }).toList(),
                   onChanged: (newValue) {

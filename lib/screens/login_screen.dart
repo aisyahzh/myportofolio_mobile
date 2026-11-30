@@ -24,12 +24,6 @@ class _LoginScreenState extends State<LoginScreen> {
       _isSubmitting = true;
     });
 
-    // TODO: Call context.read<AuthState>().login(_username, _password).
-    // - Check `if (!mounted) return;` after `await` before using `context` or `setState()`.
-    // - On success: call Navigator.pop(context, true).
-    // - On ApiException: show a SnackBar with the status code.
-    // - In finally: reset _isSubmitting to false inside setState().
-
     try {
       await context.read<AuthState>().login(_username, _password);
 
@@ -42,6 +36,12 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Login failed (${e.statusCode})')));
+    } on Exception {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot reach the server.')),
+      );
     } finally {
       if (mounted) {
         setState(() {
