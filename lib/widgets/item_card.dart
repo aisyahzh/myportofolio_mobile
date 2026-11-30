@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
-import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:myportofolio_mobile/widgets/education_navigation.dart';
 import 'package:myportofolio_mobile/widgets/experience_navigation.dart';
 
 // Palet warna MyPortfolio.
@@ -57,17 +56,10 @@ class ItemCard extends StatelessWidget {
             await openExperienceList(context);
           } else if (item.name == "Add Experience") {
             await addExperienceThenShowList(context);
+          } else if (item.name == "Education") {
+            await openEducationList(context);
           } else if (item.name == "Add Education") {
-            final loggedIn = await ensureLoggedIn(context);
-
-            if (!context.mounted || !loggedIn) return;
-
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const EducationFormPage(),
-              ),
-            );
+            await addEducationThenShowList(context);
           } else if (item.name == "Logout") {
             final authState = context.read<AuthState>();
             final messenger = ScaffoldMessenger.of(context);

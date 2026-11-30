@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:myportofolio_mobile/screens/menu.dart';
-import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
-import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:myportofolio_mobile/widgets/education_navigation.dart';
 import 'package:myportofolio_mobile/widgets/experience_navigation.dart';
 
 class LeftDrawer extends StatelessWidget {
@@ -72,21 +71,23 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
 
+          // Education list
+          ListTile(
+            leading: const Icon(Icons.menu_book_outlined),
+            title: const Text('Education List'),
+            onTap: () {
+              final navigator = Navigator.of(context)..pop();
+              openEducationList(navigator.context);
+            },
+          ),
+
           // Add Education
           ListTile(
             leading: const Icon(Icons.school_outlined),
             title: const Text('Add Education'),
-            onTap: () async {
-              final loggedIn = await ensureLoggedIn(context);
-
-              if (!context.mounted || !loggedIn) return;
-
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const EducationFormPage(),
-                ),
-              );
+            onTap: () {
+              final navigator = Navigator.of(context)..pop();
+              addEducationThenShowList(navigator.context);
             },
           ),
 
