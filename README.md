@@ -8,16 +8,15 @@
 
 ## Deskripsi
 
-MyPortfolio Mobile merupakan aplikasi portofolio pribadi berbasis mobile yang dikembangkan menggunakan Flutter dan Dart sebagai pengembangan dari website portofolio yang telah dibuat pada proyek PBP sebelumnya.
+MyPortfolio Mobile merupakan aplikasi portofolio pribadi berbasis mobile yang dikembangkan menggunakan Flutter dan Dart sebagai pengembangan dari website portofolio yang telah dibuat pada proyek PBP sebelumnya. Aplikasi ini terintegrasi dengan backend Django REST Framework untuk mengambil dan mengelola data portofolio pengguna.
 
 ## Features
 
 - Personal information yang menampilkan NPM, nama lengkap, dan kelas.
-- Education section.
-- Experience section.
-- Add Education.
-- Add Experience.
-- Logout.
+- Daftar dan detail Education serta Experience dari backend Django yang dapat diakses tanpa login.
+- Add Education dan Add Experience dengan autentikasi token.
+- Login dan logout, termasuk penanganan sesi kedaluwarsa (401).
+- Unit test `ApiClient` menggunakan `MockClient`.
 - Interactive menu menggunakan ItemCard.
 - SnackBar notification ketika tombol ditekan.
 - Custom background color untuk setiap tombol menu.
@@ -28,84 +27,146 @@ MyPortfolio Mobile merupakan aplikasi portofolio pribadi berbasis mobile yang di
 - Flutter
 - Dart
 - Material Design
+- Django REST Framework
+- Provider
+- JSON Serializable
+- HTTP
 - Git & GitHub
 
 ## Project Structure
 
 ```text
 myportofolio_mobile/
-├── android/                  # Proyek pembungkus native Android
-├── ios/                      # Proyek pembungkus native iOS
-├── lib/                      # Sumber kode utama Dart
-│   ├── main.dart                 # Entry point aplikasi
-│   ├── menu.dart                 # Widget halaman utama dan komponen menu
-│   ├── screens/                  # Halaman-halaman aplikasi
-│   │   ├── education_form.dart   # Formulir untuk menambahkan Education
-│   │   └── experience_form.dart  # Formulir untuk menambahkan Experience
-│   └── widgets/                  # Widget yang digunakan kembali
-│       ├── item_card.dart        # Widget kartu menu aksi
-│       └── left_drawer.dart      # Drawer untuk navigasi halaman
-├── linux/                    # Proyek pembungkus native Linux
-├── macos/                    # Proyek pembungkus native macOS
-├── web/                      # Konfigurasi aplikasi Flutter Web
-├── windows/                  # Proyek pembungkus native Windows
-├── test/                     # Berkas pengujian
-├── analysis_options.yaml      # Konfigurasi Dart analyzer
-├── pubspec.yaml              # Konfigurasi dan dependensi proyek
-├── pubspec.lock              # Versi dependensi yang digunakan
-└── README.md                 # Dokumentasi proyek
+├── .github/
+│   └── workflows/
+│       └── main.yaml                 # GitHub Actions CI/CD
+├── android/                          # Konfigurasi aplikasi Android
+├── ios/                              # Konfigurasi aplikasi iOS
+├── web/                              # Konfigurasi Flutter Web
+├── linux/                            # Konfigurasi Linux
+├── macos/                            # Konfigurasi macOS
+├── windows/                          # Konfigurasi Windows
+├── lib/
+│   ├── main.dart                     # Entry point dan konfigurasi Provider
+│   ├── config.dart                   # Konfigurasi API_BASE_URL
+│   ├── models/
+│   │   ├── education.dart            # Model Education
+│   │   ├── education.g.dart          # Hasil code generation
+│   │   ├── experience.dart           # Model Experience
+│   │   └── experience.g.dart         # Hasil code generation
+│   ├── screens/
+│   │   ├── menu.dart                 # Halaman utama
+│   │   ├── login_screen.dart         # Halaman login
+│   │   ├── education_form.dart       # Form tambah Education
+│   │   ├── education_list_screen.dart
+│   │   ├── education_detail_screen.dart
+│   │   ├── experience_form.dart      # Form tambah Experience
+│   │   ├── experience_list_screen.dart
+│   │   └── experience_detail_screen.dart
+│   ├── services/
+│   │   ├── api_client.dart           # Komunikasi dengan backend API
+│   │   └── auth_state.dart           # State autentikasi pengguna
+│   ├── utils/
+│   │   └── date_format.dart          # Helper format tanggal
+│   └── widgets/
+│       ├── auth_guard.dart           # Helper ensureLoggedIn
+│       ├── item_card.dart            # Widget kartu menu
+│       ├── left_drawer.dart          # Drawer navigasi
+│       ├── education_navigation.dart # Navigasi Education
+│       └── experience_navigation.dart # Navigasi Experience
+├── test/
+│   └── api_client_test.dart          # Unit test ApiClient
+├── analysis_options.yaml             # Konfigurasi Dart analyzer
+├── pubspec.yaml                      # Dependensi proyek
+├── pubspec.lock                      # Versi dependensi
+├── .gitignore
+└── README.md
 ```
 
 ## Local Setup
 
+Backend Django: [github.com/aisyahzh/myportofolio](https://github.com/aisyahzh/myportofolio)
+
+API yang di-deploy: [MyPortfolio API](https://aisyah-zayyana-myportofolio.pws.cs.ui.ac.id/api/v1/)
+
 ### 1. Clone Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/aisyahzh/myportofolio_mobile.git
 cd myportofolio_mobile
 ```
 
-### 2. Pastikan Flutter SDK Terpasang
+### 2. Install Dependencies dan Generate Kode
 
-Periksa instalasi Flutter dengan menjalankan:
-
-```bash
-flutter --version
-```
-
-Untuk memeriksa konfigurasi lingkungan pengembangan:
-
-```bash
-flutter doctor
-```
-
-### 3. Install Dependencies
+Membutuhkan Flutter SDK stable dan Dart SDK yang sesuai dengan versi pada `pubspec.yaml`.
 
 ```bash
 flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Berkas `*.g.dart` merupakan hasil code generation sehingga tidak disimpan di Git. Oleh karena itu, perintah `build_runner` perlu dijalankan setelah melakukan clone repository dan setiap kali model mengalami perubahan.
+
+### 3. Jalankan Backend Lokal (Opsional)
+
+```bash
+git clone https://github.com/aisyahzh/myportofolio.git
+cd myportofolio
+python -m venv env
+env\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Untuk macOS/Linux, aktivasi virtual environment menggunakan:
+
+```bash
+source env/bin/activate
 ```
 
 ### 4. Jalankan Aplikasi
 
-Pastikan emulator Android atau perangkat fisik sudah terhubung, kemudian jalankan:
-
-```bash
-flutter devices
-```
-
-Jalankan aplikasi dengan perintah:
+Untuk Android Emulator dengan backend lokal:
 
 ```bash
 flutter run
 ```
 
-### 5. Analyze Project
-
-Untuk memeriksa apakah terdapat masalah pada kode:
+Untuk Chrome dengan backend lokal:
 
 ```bash
-flutter analyze
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
 ```
+
+Untuk menggunakan API yang sudah di-deploy:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://aisyah-zayyana-myportofolio.pws.cs.ui.ac.id
+```
+
+### 5. Pemeriksaan Kode
+
+Jalankan perintah berikut untuk memeriksa format, static analysis, dan test:
+
+```bash
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+### CI/CD
+
+GitHub Actions dijalankan melalui workflow `.github/workflows/main.yaml` setiap kali terdapat push ke branch `main` atau pull request.
+
+Workflow terdiri dari dua job utama, yaitu `build` dan `build_apk`.
+
+Job `build` menggunakan reusable workflow dari `VeryGoodOpenSource/very_good_workflows` untuk menjalankan pemeriksaan kualitas kode, termasuk pemasangan dependencies, code generation, formatting, static analysis, dan automated testing.
+
+Setelah job `build` berhasil, job `build_apk` akan menjalankan proses build aplikasi Android dalam mode release. Hasil build kemudian diunggah sebagai artifact dengan nama `app-release-apk`, sehingga dapat diunduh melalui halaman GitHub Actions.
+
+URL backend yang digunakan pada proses build APK diatur melalui repository variable GitHub Actions bernama `API_BASE_URL`.
 
 ## Development Progress
 
@@ -134,7 +195,7 @@ flutter analyze
 - Menambahkan scrolling agar seluruh konten dapat diakses pada layar dengan ukuran berbeda.
 - Melakukan pengujian tampilan dan interaksi aplikasi.
 
-**### Tutorial 9 & Tugas 8**
+### Tutorial 9 & Tugas 8
 
 - Melanjutkan pengembangan MyPortfolio Mobile dari Tugas 7.
 - Membuat formulir Add Experience dan Add Education untuk menambahkan informasi portofolio.
@@ -143,6 +204,16 @@ flutter analyze
 - Mengimplementasikan tombol Simpan yang menampilkan dialog konfirmasi apabila data sudah valid.
 - Menghubungkan menu Add Experience dan Add Education pada halaman utama serta drawer menggunakan navigasi Flutter.
 - Menambahkan opsi Home pada drawer agar pengguna dapat kembali ke halaman utama.
+
+### Tutorial 10 & Tugas 9
+
+- Mengintegrasikan aplikasi Flutter dengan backend Django REST Framework melalui model `Experience` dan `Education` serta `ApiClient`.
+- Mengimplementasikan autentikasi berbasis token, termasuk Login, Logout, pengelolaan sesi, dan pembatasan akses formulir.
+- Membuat fitur Experience dan Education yang mencakup List Screen, Detail Screen, serta formulir untuk mengambil dan mengirim data ke backend.
+- Menambahkan loading, error, empty state, refresh, serta penanganan `ApiException` dan sesi kedaluwarsa.
+- Menambahkan unit test untuk `ApiClient` menggunakan `MockClient`.
+- Mengonfigurasi GitHub Actions dengan `very_good_workflows` untuk pemeriksaan kode dan build APK release.
+
 
 ## Refleksi
 
@@ -231,7 +302,7 @@ Sementara itu, full restart diperlukan ketika perubahan melibatkan konfigurasi n
 
 Dengan adanya fitur hot reload dan hot restart, proses pengembangan aplikasi Flutter menjadi lebih efisien karena saya tidak perlu selalu menjalankan ulang aplikasi secara keseluruhan setiap kali melakukan perubahan.
 
-**### Tugas 8**
+### Tugas 8
 
 **1. Jelaskan perbedaan antara `Navigator.push()`, `Navigator.pushReplacement()`, dan `Navigator.pop()`. Metode apa yang digunakan untuk membuka formulir dari kartu aksi? Jelaskan juga bagaimana opsi Home di drawer membawa pengguna kembali ke halaman utama.**
 
@@ -261,8 +332,26 @@ Jika ada input yang tidak valid, `validate()` akan mengembalikan nilai `false` d
 
 Contohnya, input judul yang hanya berisi spasi akan ditolak karena sebenarnya belum memiliki isi yang bermakna. Menentukan jenis input atau keyboard memang dapat membantu pengguna memasukkan data dengan format tertentu, tetapi hal tersebut belum menjamin bahwa data yang dimasukkan sudah benar. Karena itu, validasi tetap diperlukan untuk memastikan data sesuai dengan ketentuan sebelum diproses.
 
+### Tugas 9
+
+**1. Mengapa kita menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` alih-alih mengirim objek `Map<String, dynamic>` mentah langsung dari widget? Jelaskan satu bug yang dicegah atau dapat dicegah oleh pendekatan ini pada model bagianmu.**
+
+Saya menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` agar nama properti pada model Dart otomatis disesuaikan dengan format field JSON yang digunakan Django REST Framework. Misalnya, `startedAt` pada Dart akan dipetakan menjadi `started_at` pada JSON. Sementara itu, `@JsonKey(includeToJson: false)` digunakan pada field seperti `id` yang ditentukan oleh server agar nilainya tetap bisa dibaca dari respons API, tetapi tidak ikut dikirim ketika membuat data baru. Dengan pendekatan ini, proses konversi JSON menjadi lebih terstruktur dan tidak perlu dilakukan secara manual di dalam widget. Salah satu kesalahan yang dapat dicegah adalah pengiriman nama field yang tidak sesuai dengan serializer Django atau pengiriman `id` yang seharusnya dibuat oleh backend.
+
+**2. Mengapa `Future` yang diteruskan ke `FutureBuilder` harus diinisialisasi di dalam `initState()` alih-alih langsung di dalam `build()`, dan mengapa `ApiClient` sebaiknya melempar `ApiException` daripada mengembalikan `null` pada respons HTTP non-2xx?**
+
+Saya menginisialisasi `Future` di dalam `initState()` agar request GET tidak dijalankan berulang kali setiap kali widget mengalami rebuild. Jika `Future` dibuat langsung di dalam `build()`, perubahan state dapat menyebabkan request yang sama dipanggil kembali. Dengan menyimpan Future sebagai variabel state, data hanya dimuat ulang ketika diperlukan, misalnya saat pengguna melakukan refresh. Selain itu, `ApiClient` menggunakan `ApiException` agar kegagalan HTTP dapat ditangani berdasarkan status responsnya. Contohnya, ketika menerima status 401, aplikasi dapat menghapus sesi pengguna dan meminta pengguna untuk login kembali. Jika hanya mengembalikan `null`, penyebab kegagalan akan lebih sulit diketahui dan ditangani.
+
+**3. Bandingkan `SessionAuthentication` milik Django (dari Tutorial 04/07) dengan `TokenAuthentication` milik DRF (dari Tutorial 10). Mengapa `myportfolio_mobile` menggunakan `TokenAuthentication` sementara `SessionAuthentication` tetap diaktifkan pada backend Django?**
+
+`SessionAuthentication` mengenali pengguna lewat cookie session yang disimpan dan dikirim otomatis oleh browser, sehingga request yang mengubah data memerlukan token CSRF. Sementara itu, `TokenAuthentication` mengenali pengguna dari header `Authorization: Token <key>` yang ditambahkan secara eksplisit oleh klien. Karena tidak dikirim otomatis oleh browser, cara ini lebih mudah dipakai aplikasi mobile yang tidak mengelola cookie. `SessionAuthentication` tetap diaktifkan karena halaman web Django dan browsable API masih memakai login berbasis session. Dengan demikian, website tetap dapat menggunakan mekanisme autentikasi sebelumnya, sedangkan Flutter menggunakan token untuk mengakses endpoint yang memerlukan autentikasi.
+
+**4. Jelaskan peran job `build` (`very_good_workflows`) dan `build_apk` dalam pipeline `.github/workflows/main.yaml` milikmu (termasuk pemeriksaan apa saja yang dijalankan `very_good_workflows` di balik layar). Mengapa berkas `*.g.dart` dimasukkan ke `.gitignore` meskipun CI membutuhkannya untuk menganalisis dan membangun aplikasi?**
+
+Job `build` menggunakan reusable workflow `very_good_workflows` untuk menjalankan pemeriksaan kualitas kode, seperti pemasangan dependencies, code generation, pemeriksaan format dengan Dart formatter, static analysis menggunakan `flutter analyze`, serta automated testing. Pada workflow saya, job ini juga menjalankan proses build code generation menggunakan `build_runner`. Setelah job `build` berhasil, job `build_apk` akan membangun aplikasi Android dalam mode release menggunakan `API_BASE_URL`, kemudian mengunggah hasilnya sebagai artifact bernama `app-release-apk`. Berkas `*.g.dart` dimasukkan ke `.gitignore` karena merupakan hasil code generation yang dapat dibuat ulang dari model sumber. Dengan tidak menyimpan file hasil generate di repository, perubahan kode menjadi lebih terorganisasi dan mengurangi kemungkinan konflik. CI tetap dapat menggunakannya karena proses `build_runner` dijalankan sebelum analisis dan build aplikasi.
+
 ## AI Disclosure
 
-Saya menggunakan ChatGPT sebagai alat bantu selama proses pengerjaan Tutorial 08, Tutorial 09, serta Tugas 7 dan Tugas 8. AI digunakan untuk membantu memahami konsep dasar Flutter seperti widget tree, StatelessWidget, StatefulWidget, MaterialApp, BuildContext, serta konsep keseluruhan formulir.
+Saya menggunakan ChatGPT (OpenAI) dan Claude (Anthropic) sebagai alat bantu selama proses pengerjaan Tutorial 8, Tutorial 9, Tutorial 10, Tugas 7, Tugas 8, dan Tugas 9. AI membantu saya memahami konsep Flutter, menyusun dan meninjau kode, serta mencari penyebab error.
 
-Saya tidak langsung menggunakan semua saran yang diberikan. Saya mencoba menjalankan aplikasi, melihat hasilnya, dan melakukan penyesuaian kembali apabila hasilnya belum sesuai dengan yang diinginkan. Misalnya, saya melakukan beberapa penyesuaian pada ukuran kartu, jumlah kolom GridView, serta posisi tombol Logout sampai mendapatkan tampilan yang lebih sesuai.
+Saya tidak langsung menerapkan seluruh saran AI. Saya memeriksa kembali kode yang diberikan, menyesuaikannya dengan struktur folder dan implementasi proyek, menjalankan aplikasi, serta memperbaiki bagian yang belum sesuai. Saya tetap melakukan pemeriksaan dan pengujian secara manual untuk memastikan implementasi berjalan sesuai kebutuhan tugas.
