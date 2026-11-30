@@ -20,16 +20,18 @@ class AuthState extends ChangeNotifier {
     final current = _token;
     if (current == null) return;
 
-    // TODO: Call _apiClient.logout(token: current) inside a try/on ApiException/finally block.
-    // Always set _token = null and call notifyListeners() in finally,
-    // even if the server request fails.
     try {
       await _apiClient.logout(token: current);
-    } on ApiException catch (e) {
-      debugPrint('Logout API error: $e');
+    } on Exception catch (e) {
+      debugPrint('Logout request failed: $e');
     } finally {
-      _token = null;
-      notifyListeners();
+      clearSession();
     }
+  }
+
+  /// Drops the local token, e.g. after the server answers with 401.
+  void clearSession() {
+    _token = null;
+    notifyListeners();
   }
 }

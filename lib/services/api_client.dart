@@ -17,86 +17,79 @@ class ApiException implements Exception {
 
 /// HTTP client for the MyPortfolio Django REST Framework backend.
 class ApiClient {
-  ApiClient({http.Client? client, this.baseUrl = apiBaseUrl})
-    : _client = client ?? http.Client();
+  ApiClient({
+    http.Client? client,
+    this.baseUrl = apiBaseUrl,
+    this.timeout = const Duration(seconds: 20),
+  }) : _client = client ?? http.Client();
 
   final http.Client _client;
   final String baseUrl;
+  final Duration timeout;
+
+  static const String _experiencesPath = '/api/v1/experiences/';
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
+  Map<String, String> _headers({String? token}) => {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json; charset=UTF-8',
+    if (token != null) 'Authorization': 'Token $token',
+  };
+
+  /// Public: no token is needed to read experiences.
   Future<List<Experience>> getExperiences() async {
-    final response = await _client.get(
-      _uri('/api/v1/experiences/'),
-      headers: const {'Accept': 'application/json'},
-    );
+    final response = await _client
+        .get(_uri(_experiencesPath), headers: _headers())
+        .timeout(timeout);
     _ensureSuccess(response);
 
-    final decoded = jsonDecode(response.body) as List<dynamic>;
+    final decoded = _decode(response) as List<dynamic>;
     return decoded
         .map((item) => Experience.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
+  /// Authenticated: the backend only lets the portfolio owner create.
   Future<Experience> createExperience(
     Experience experience, {
     required String token,
   }) async {
-    // TODO: Send HTTP POST to /api/v1/experiences/ with:
-    // - headers: Accept, Content-Type (application/json; charset=UTF-8),
-    //   and Authorization ('Token $token')
-    // - body: jsonEncode(experience.toJson())
-    // Call _ensureSuccess(response), decode the JSON object, and return Experience.fromJson(...)
-
-    final response = await _client.post(
-      _uri('/api/v1/experiences/'),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json; charset=UTF-8',
-        'Authorization': 'Token $token',
-      },
-      body: jsonEncode(experience.toJson()),
-    );
-
+    final response = await _client
+        .post(
+          _uri(_experiencesPath),
+          headers: _headers(token: token),
+          body: jsonEncode(experience.toJson()),
+        )
+        .timeout(timeout);
     _ensureSuccess(response);
 
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-
-    return Experience.fromJson(decoded);
+    return Experience.fromJson(_decode(response) as Map<String, dynamic>);
   }
 
   Future<String> obtainToken(String username, String password) async {
-    // TODO: Send HTTP POST to /api/v1/auth/token/ with JSON body
-    // {'username': username, 'password': password}.
-    // Call _ensureSuccess(response) and return decoded['token'] as String.
-
-    final response = await _client.post(
-      _uri('/api/v1/auth/token/'),
-      headers: const {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json; charset=UTF-8',
-      },
-      body: jsonEncode({'username': username, 'password': password}),
-    );
-
+    final response = await _client
+        .post(
+          _uri('/api/v1/auth/token/'),
+          headers: _headers(),
+          body: jsonEncode({'username': username, 'password': password}),
+        )
+        .timeout(timeout);
     _ensureSuccess(response);
 
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-
+    final decoded = _decode(response) as Map<String, dynamic>;
     return decoded['token'] as String;
   }
 
   Future<void> logout({required String token}) async {
-    // TODO: Send HTTP POST to /api/v1/auth/logout/ with Authorization: 'Token $token'
-    // and call _ensureSuccess(response).
-
-    final response = await _client.post(
-      _uri('/api/v1/auth/logout/'),
-      headers: {'Accept': 'application/json', 'Authorization': 'Token $token'},
-    );
-
+    final response = await _client
+        .post(_uri('/api/v1/auth/logout/'), headers: _headers(token: token))
+        .timeout(timeout);
     _ensureSuccess(response);
   }
+
+  Object? _decode(http.Response response) =>
+      jsonDecode(utf8.decode(response.bodyBytes));
 
   void _ensureSuccess(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
